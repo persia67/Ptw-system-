@@ -188,7 +188,7 @@ function NewPermit() {
 
   const build = (initialStatus: Permit["status"]): Permit => {
     const now = new Date().toISOString();
-    const actor = db.settings.currentUser.name || "کاربر سامانه";
+    const actor = db.settings?.currentUser?.name || "کاربر سامانه";
     const tempPermit: Permit = {
       id: uid(),
       number,
@@ -211,7 +211,7 @@ function NewPermit() {
       notes,
       hasLoto,
       lotoLocks: hasLoto ? locks : [],
-      workflow: db.settings.workflow,
+      workflow: db.settings?.workflow || [],
       signatures: [],
       currentStepIndex: 0,
       extensions: [],
@@ -319,19 +319,22 @@ function NewPermit() {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label>واحد / خط تولید</Label>
-            <Select value={unit} onValueChange={setUnit}>
-              <SelectTrigger>
-                <SelectValue placeholder="انتخاب کنید" />
-              </SelectTrigger>
-              <SelectContent>
-                {(db.settings?.units || []).map((u) => (
-                  <SelectItem key={u} value={u}>
-                    {u}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="unit-select">واحد / خط تولید</Label>
+            <select
+              id="unit-select"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm ring-offset-background cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <option value="" disabled>
+                -- انتخاب واحد یا خط تولید --
+              </option>
+              {(db.settings?.units || []).map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <Label htmlFor="location">محل دقیق کار</Label>

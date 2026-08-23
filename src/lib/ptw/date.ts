@@ -23,11 +23,19 @@ const faLong = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
 export function parseSafeDate(v?: string | Date | null): Date {
   if (!v) return new Date();
   if (v instanceof Date) return isNaN(v.getTime()) ? new Date() : v;
-  const d = new Date(v);
-  if (!isNaN(d.getTime())) return d;
-  if (typeof v === "string" && v.includes("T") && v.length === 16) {
-    const d2 = new Date(v + ":00");
-    if (!isNaN(d2.getTime())) return d2;
+  if (typeof v === "string") {
+    if (v.includes("T")) {
+      const [dPart, tPart] = v.split("T");
+      const [y, m, d] = dPart.split("-").map(Number);
+      const [hh, mm] = (tPart || "00:00").split(":").map((x) => Number(x) || 0);
+      const isValidDate =
+        !isNaN(y) && !isNaN(m) && !isNaN(d) && y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+      if (isValidDate) {
+        return new Date(y, m - 1, d, hh, mm, 0, 0);
+      }
+    }
+    const d = new Date(v);
+    if (!isNaN(d.getTime())) return d;
   }
   return new Date();
 }
@@ -38,12 +46,8 @@ export const toJalaliDateTime = (iso?: string) =>
 export const toJalaliLong = (iso?: string) => (iso ? faLong.format(parseSafeDate(iso)) : "—");
 
 export const jalaliYear = (d: Date | string = new Date()) => {
-  const dateObj = parseSafeDate(d);
-  return Number(
-    new Intl.DateTimeFormat("en-u-ca-persian", { year: "numeric" })
-      .format(dateObj)
-      .replace(/[^0-9]/g, ""),
-  );
+  const parts = toJalaliParts(parseSafeDate(d));
+  return parts.jy || 1405;
 };
 
 /** تبدیل ISO به مقدار مناسب input[type=datetime-local] */

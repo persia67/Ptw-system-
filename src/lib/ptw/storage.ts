@@ -15,11 +15,47 @@ export function loadDb(): PtwDatabase {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return emptyDb();
     const parsed = JSON.parse(raw) as PtwDatabase;
+    const settings = parsed?.settings || {};
     return {
       version: 1,
-      permits: Array.isArray(parsed.permits) ? parsed.permits : [],
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) } as Settings,
-      settingsUpdatedAt: parsed.settingsUpdatedAt,
+      permits: Array.isArray(parsed?.permits) ? parsed.permits : [],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...settings,
+        currentUser: {
+          ...DEFAULT_SETTINGS.currentUser,
+          ...(settings.currentUser || {}),
+        },
+        units:
+          Array.isArray(settings.units) && settings.units.length > 0
+            ? settings.units
+            : DEFAULT_SETTINGS.units,
+        workflow:
+          Array.isArray(settings.workflow) && settings.workflow.length > 0
+            ? settings.workflow
+            : DEFAULT_SETTINGS.workflow,
+        people:
+          Array.isArray(settings.people) && settings.people.length > 0
+            ? settings.people
+            : DEFAULT_SETTINGS.people,
+        defaultDurationHours: {
+          ...DEFAULT_SETTINGS.defaultDurationHours,
+          ...(settings.defaultDurationHours || {}),
+        },
+        otpConfig: {
+          ...DEFAULT_SETTINGS.otpConfig,
+          ...(settings.otpConfig || {}),
+        },
+        authConfig: {
+          ...DEFAULT_SETTINGS.authConfig,
+          ...(settings.authConfig || {}),
+        },
+        smsIr: {
+          ...DEFAULT_SETTINGS.smsIr,
+          ...(settings.smsIr || {}),
+        },
+      } as Settings,
+      settingsUpdatedAt: parsed?.settingsUpdatedAt,
     };
   } catch {
     return emptyDb();

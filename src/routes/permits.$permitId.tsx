@@ -172,7 +172,7 @@ function PermitDetail() {
       const res = await sendN8nPermitStatusWebhook(
         permit,
         db.settings,
-        db.settings.currentUser.name,
+        db.settings?.currentUser?.name || "کاربر سامانه",
       );
       if (res.success) {
         toast.success("پیامک اعلان به مسئول مرحله جاری (sms.ir) و وب‌هوک n8n با موفقیت ارسال شد.");
@@ -203,7 +203,8 @@ function PermitDetail() {
     );
   }
 
-  const actor = db.settings.currentUser.name || "کاربر سامانه";
+  const currentUser = db.settings?.currentUser || { name: "کاربر سامانه", position: "مسئول" };
+  const actor = currentUser.name || "کاربر سامانه";
   const step = currentStep(permit);
   const prog = progress(permit);
   const openLocks = openLotoLocks(permit);
@@ -219,7 +220,6 @@ function PermitDetail() {
   const decide = async (decision: "approved" | "rejected", forceOtp = false) => {
     if (!step) return;
 
-    const currentUser = db.settings.currentUser;
     const isAuthorized = isRoleMatching(currentUser.position || "", step.roleTitle);
 
     if (!isAuthorized) {
@@ -235,7 +235,7 @@ function PermitDetail() {
     if (decision === "rejected" && !signComment.trim()) return toast.error("دلیل رد را بنویسید");
 
     // بررسی رمز امنیتی PIN یا کلمه عبور مدیر/مسئول مربوطه
-    const matchedPerson = (db.settings.people || []).find(
+    const matchedPerson = (db.settings?.people || []).find(
       (p) =>
         p.name.trim().toLowerCase() === nameToUse.toLowerCase() ||
         (p.username &&
@@ -252,15 +252,15 @@ function PermitDetail() {
       }
     }
 
-    const isOtpRequired = forceOtp || (db.settings.otpConfig?.enabled && decision === "approved");
+    const isOtpRequired = forceOtp || (db.settings?.otpConfig?.enabled && decision === "approved");
 
     if (isOtpRequired) {
       const personForOtp: Person = matchedPerson || {
         name: nameToUse,
         position: step.roleTitle,
-        phone: db.settings.currentUser.phone || "09123456789",
-        messengerTarget: db.settings.currentUser.phone || "09123456789",
-        preferredMessenger: db.settings.otpConfig?.defaultMessenger || "eitaa",
+        phone: currentUser.phone || "09123456789",
+        messengerTarget: currentUser.phone || "09123456789",
+        preferredMessenger: db.settings?.otpConfig?.defaultMessenger || "eitaa",
       };
       setOtpTargetPerson(personForOtp);
       setPendingDecision(decision);
@@ -530,7 +530,6 @@ function PermitDetail() {
                   )}
 
                   {(() => {
-                    const currentUser = db.settings.currentUser;
                     const isAuthorized = isRoleMatching(currentUser.position || "", step.roleTitle);
 
                     if (!isAuthorized) {

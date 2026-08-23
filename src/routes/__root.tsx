@@ -57,13 +57,18 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <div className="max-w-lg text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           این صفحه بارگذاری نشد
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          مشکلی پیش آمد. می‌توانید دوباره تلاش کنید یا به داشبورد برگردید.
+          مشکلی در بارگذاری پیش آمد. می‌توانید دوباره تلاش کنید یا به داشبورد برگردید.
         </p>
+        {error?.message && (
+          <div className="mt-3 rounded border border-destructive/20 bg-destructive/10 p-2.5 text-left font-mono text-xs text-destructive dir-ltr overflow-x-auto max-h-32">
+            {error.message}
+          </div>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -142,7 +147,10 @@ function AppContent() {
   const { db } = usePtwDb();
   const [loginOpen, setLoginOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const currentUser = db.settings.currentUser;
+  const currentUser = db?.settings?.currentUser || {
+    name: "کاربر عمومی",
+    position: "مسئول",
+  };
 
   return (
     <div className="min-h-screen bg-background">
