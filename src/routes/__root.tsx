@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useState, useEffect, type ReactNode } from "react";
+import React, { useState, useEffect, type ReactNode, Suspense } from "react";
 import {
   HardHat,
   LayoutDashboard,
@@ -23,10 +23,15 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { PtwProvider, usePtwDb } from "@/lib/ptw/use-ptw";
-import { LoginModal } from "@/components/ptw/login-modal";
-import { AboutModal } from "@/components/ptw/about-modal";
 import { AuthGatekeeper } from "@/components/ptw/auth-gatekeeper";
 import { Badge } from "@/components/ui/badge";
+
+const LazyLoginModal = React.lazy(() =>
+  import("@/components/ptw/login-modal").then((m) => ({ default: m.LoginModal })),
+);
+const LazyAboutModal = React.lazy(() =>
+  import("@/components/ptw/about-modal").then((m) => ({ default: m.AboutModal })),
+);
 
 function NotFoundComponent() {
   return (
@@ -256,8 +261,16 @@ function AppContent() {
         <Outlet />
       </main>
 
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {loginOpen && (
+        <Suspense fallback={null}>
+          <LazyLoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+        </Suspense>
+      )}
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <LazyAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

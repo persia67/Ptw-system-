@@ -15,12 +15,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/ptw/status-badge";
-import { AboutModal } from "@/components/ptw/about-modal";
 import { usePtwDb } from "@/lib/ptw/use-ptw";
 import { permitTypeShort } from "@/lib/ptw/defaults";
 import { toJalaliDateTime, expiresSoon, isExpired, fa } from "@/lib/ptw/date";
 import { progress, effectiveSteps, currentStep, openLotoLocks } from "@/lib/ptw/workflow";
 import type { Permit } from "@/lib/ptw/types";
+
+const LazyAboutModal = React.lazy(() =>
+  import("@/components/ptw/about-modal").then((m) => ({ default: m.AboutModal })),
+);
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -279,7 +282,11 @@ function Dashboard() {
         </p>
       )}
 
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {aboutOpen && (
+        <React.Suspense fallback={null}>
+          <LazyAboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        </React.Suspense>
+      )}
     </div>
   );
 }
