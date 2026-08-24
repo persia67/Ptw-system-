@@ -26,7 +26,7 @@ interface AboutModalProps {
 }
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
-  const currentVersion = "v1.3.1";
+  const currentVersion = "v1.3.2";
   const githubReleaseUrl = "https://github.com/rafiyanhamid1989/Ptw-system-/releases/latest";
 
   return (
@@ -125,9 +125,28 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 <div className="flex items-center justify-between font-bold text-foreground">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="size-3.5 text-primary" />
-                    نسخه v1.3.1 — گیت احراز هویت سازمانی، ورود بیومتریک و وب‌کم و بهینه‌سازی بایگانی
+                    نسخه v1.3.2 — بهینه‌سازی ساختار تنظیمات، تب‌بندی ماژولار و رفع کامل تاخیر در
+                    ویندوز
                   </span>
                   <span className="font-mono text-[11px] text-muted-foreground">آخرین نسخه</span>
+                </div>
+                <p className="pt-1 text-muted-foreground leading-relaxed">
+                  • تفکیک صفحه تنظیمات به ۶ تب ساختاریافته (سازمان، پرسنل، امنیت ورود، گردش کار،
+                  اتصالات، فایل اشتراکی).
+                  <br />
+                  • بهینه‌سازی کارت‌های پرسنل با استفاده از React.memo، صفحه‌بندی هوشمند و جستجوی
+                  لحظه‌ای.
+                  <br />• محافظت زمانی (Timeout Guard) بر روی تراکنش‌های IndexedDB و عملیات فایل
+                  شبکه جهت تضمین پاسخگویی پایدار در محیط ویندوز.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1">
+                <div className="flex items-center justify-between font-semibold text-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 text-emerald-600" />
+                    نسخه v1.3.1 — گیت احراز هویت سازمانی، ورود بیومتریک و وب‌کم و بهینه‌سازی بایگانی
+                  </span>
                 </div>
                 <p className="pt-1 text-muted-foreground leading-relaxed">
                   • افزودن گیت امنیتی احراز هویت قبل از ورود به برنامه با کد پرسنلی و کد ملی.
