@@ -48,50 +48,94 @@ export function saveSyncPrefs(prefs: SyncPrefs) {
   window.dispatchEvent(new CustomEvent("ptw-sync-prefs-changed"));
 }
 
-/* ---------- نگهداری دسترسی فایل در IndexedDB ---------- */
+/* ---------- نگهداری دسترسی فایل در IndexedDB با محافظت زمانی (Timeout) ---------- */
+
+function withFallbackTimeout<T>(promise: Promise<T>, ms = 1500, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    let finished = false;
+    const timer = setTimeout(() => {
+      if (!finished) {
+        finished = true;
+        resolve(fallback);
+      }
+    }, ms);
+    promise
+      .then((res) => {
+        if (!finished) {
+          finished = true;
+          clearTimeout(timer);
+          resolve(res);
+        }
+      })
+      .catch(() => {
+        if (!finished) {
+          finished = true;
+          clearTimeout(timer);
+          resolve(fallback);
+        }
+      });
+  });
+}
 
 function idb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB not supported"));
+      return;
+    }
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("IndexedDB blocked"));
   });
 }
 
 async function idbSet(key: string, value: unknown) {
-  const db = await idb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  try {
+    const db = await idb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // خطا نادیده گرفته می‌شود
+  }
 }
 
 async function idbGet<T>(key: string): Promise<T | null> {
-  const db = await idb();
-  const out = await new Promise<T | null>((resolve, reject) => {
-    const tx = db.transaction(STORE, "readonly");
-    const req = tx.objectStore(STORE).get(key);
-    req.onsuccess = () => resolve((req.result as T) ?? null);
-    req.onerror = () => reject(req.error);
-  });
-  db.close();
-  return out;
+  try {
+    const db = await idb();
+    const out = await new Promise<T | null>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).get(key);
+      req.onsuccess = () => resolve((req.result as T) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 async function idbDelete(key: string) {
-  const db = await idb();
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(key);
-    tx.oncomplete = () => resolve();
-  });
-  db.close();
+  try {
+    const db = await idb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(key);
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+  } catch {
+    // خطا نادیده گرفته می‌شود
+  }
 }
 
 /* ---------- دسترسی به فایل ---------- */
@@ -101,7 +145,7 @@ type FileHandle = FileSystemFileHandle;
 export async function getSharedHandle(): Promise<FileHandle | null> {
   if (typeof window === "undefined" || !("indexedDB" in window)) return null;
   try {
-    return await idbGet<FileHandle>(HANDLE_KEY);
+    return await withFallbackTimeout(idbGet<FileHandle>(HANDLE_KEY), 1000, null);
   } catch {
     return null;
   }
