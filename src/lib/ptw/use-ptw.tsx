@@ -40,12 +40,14 @@ export function PtwProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const syncLocal = () => setDb(loadDb());
-    window.addEventListener("ptw-db-changed", syncLocal);
-    window.addEventListener("storage", syncLocal);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === "ptw_db_v1") {
+        setDb(loadDb());
+      }
+    };
+    window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener("ptw-db-changed", syncLocal);
-      window.removeEventListener("storage", syncLocal);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 

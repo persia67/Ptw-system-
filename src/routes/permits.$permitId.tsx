@@ -49,7 +49,14 @@ import { LoginModal } from "@/components/ptw/login-modal";
 import { usePtwDb } from "@/lib/ptw/use-ptw";
 import { permitTypeTitle } from "@/lib/ptw/defaults";
 import { JalaliDateTimeInput } from "@/components/ptw/jalali-datetime-input";
-import { toJalaliDateTime, toLocalInput, fromLocalInput, fa, isExpired } from "@/lib/ptw/date";
+import {
+  toJalaliDateTime,
+  toLocalInput,
+  fromLocalInput,
+  fa,
+  isExpired,
+  parseSafeDate,
+} from "@/lib/ptw/date";
 import {
   effectiveSteps,
   currentStep,

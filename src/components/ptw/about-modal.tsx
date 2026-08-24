@@ -26,7 +26,7 @@ interface AboutModalProps {
 }
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
-  const currentVersion = "v1.3.0";
+  const currentVersion = "v1.3.1";
   const githubReleaseUrl = "https://github.com/rafiyanhamid1989/Ptw-system-/releases/latest";
 
   return (
@@ -125,9 +125,26 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 <div className="flex items-center justify-between font-bold text-foreground">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="size-3.5 text-primary" />
-                    نسخه v1.3.0 — یکپارچه‌سازی کامل با n8n و سامانه پیامکی sms.ir
+                    نسخه v1.3.1 — رفع باگ‌ها، روان‌سازی ثبت مجوز و پایداری کامل
                   </span>
                   <span className="font-mono text-[11px] text-muted-foreground">آخرین نسخه</span>
+                </div>
+                <p className="pt-1 text-muted-foreground leading-relaxed">
+                  • رفع کامل خطاهای جاوااسکریپت و فریز شدن برنامه در زمان کار با فرم‌های تاریخ و
+                  تمدید مجوز.
+                  <br />
+                  • بهبود پایداری همگام‌سازی شبکه و فعال‌سازی محافظ زمان پاسخ‌دهی (Timeout Guard) در
+                  ذخیره‌سازی فایل‌ها.
+                  <br />• اصلاح تایمر شمارش معکوس و انقضای کد اعتبارسنجی پیام‌رسان‌ها (OTP).
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1">
+                <div className="flex items-center justify-between font-semibold text-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 text-emerald-600" />
+                    نسخه v1.3.0 — یکپارچه‌سازی کامل با n8n و سامانه پیامکی sms.ir
+                  </span>
                 </div>
                 <p className="pt-1 text-muted-foreground leading-relaxed">
                   • تولید خودکار و داینامیک ورک‌فلوهای n8n متناسب با تعداد مراحل تایید، LOTO و

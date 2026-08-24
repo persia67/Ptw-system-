@@ -161,12 +161,32 @@ export function mergeDb(local: PtwDatabase, remote: PtwDatabase | null): PtwData
   };
 }
 
-/* ---------- خواندن / نوشتن با صف ترتیبی ---------- */
+/* ---------- خواندن / نوشتن با صف ترتیبی و محافظ انقضای زمانی ---------- */
 
 let queue: Promise<unknown> = Promise.resolve();
 
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms = 8000,
+  errorMsg = "عملیات فایل به دلیل عدم پاسخ در مهلت زمانی لغو شد",
+): Promise<T> {
+  let timeoutId: number | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId =
+      typeof window !== "undefined"
+        ? window.setTimeout(() => reject(new Error(errorMsg)), ms)
+        : undefined;
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timeoutId && typeof window !== "undefined") window.clearTimeout(timeoutId);
+  });
+}
+
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const next = queue.then(task, task);
+  const next = queue.then(
+    () => withTimeout(task(), 8000),
+    () => withTimeout(task(), 8000),
+  );
   queue = next.catch(() => undefined);
   return next;
 }

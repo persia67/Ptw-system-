@@ -6,7 +6,7 @@ on:
       - main
       - master
     tags:
-      - 'v*'
+      - "v*"
   pull_request:
     branches:
       - main
@@ -38,7 +38,7 @@ jobs:
       - name: Rust Cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: "./src-tauri -> target"
 
       - name: Clean Previous Builds
         shell: powershell
@@ -60,12 +60,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: 'PTW System v__VERSION__'
-          releaseBody: 'Automated Tauri v2 Windows Release'
+          releaseName: "PTW System v__VERSION__"
+          releaseBody: "Automated Tauri v2 Windows Release"
           releaseDraft: false
           prerelease: false
-          tauriScript: 'npx tauri'
-          args: '--ignore-version-mismatches'
+          tauriScript: "npx tauri"
+          args: "--ignore-version-mismatches"
 
       - name: Prepare Tauri Artifacts
         shell: powershell

@@ -110,6 +110,15 @@ export function OtpVerificationModal({
     }
   }, [open, dispatchNewOtp, targetPerson.messengerType, otpConfig?.defaultChannel]);
 
+  // شمارش معکوس زمان انقضای کد
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [open]);
+
   const handleInputChange = (index: number, val: string) => {
     if (!/^\d*$/.test(val)) return;
 

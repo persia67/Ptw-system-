@@ -26,7 +26,7 @@ import {
   buildChecklist,
 } from "@/lib/ptw/defaults";
 import { JalaliDateTimeInput } from "@/components/ptw/jalali-datetime-input";
-import { fromLocalInput, toLocalInput, jalaliYear } from "@/lib/ptw/date";
+import { fromLocalInput, toLocalInput, jalaliYear, parseSafeDate } from "@/lib/ptw/date";
 import { evt, nextPermitNumber, uid } from "@/lib/ptw/workflow";
 import {
   buildPermitApprovals,
