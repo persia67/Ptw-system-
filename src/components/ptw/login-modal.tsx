@@ -301,7 +301,11 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
             </div>
           </DialogHeader>
 
-          <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as "personnel" | "credentials" | "biometrics")}
+            className="w-full"
+          >
             <TabsList className="grid grid-cols-3 w-full">
               <TabsTrigger value="personnel" className="text-xs font-semibold">
                 کد پرسنلی و ملی
