@@ -37,7 +37,18 @@ export function loadDb(): PtwDatabase {
             : DEFAULT_SETTINGS.workflow,
         people:
           Array.isArray(settings.people) && settings.people.length > 0
-            ? settings.people
+            ? settings.people.map((p: Partial<Person>, idx: number) => {
+                const def = DEFAULT_SETTINGS.people[idx] || DEFAULT_SETTINGS.people[0];
+                return {
+                  ...def,
+                  ...p,
+                  personnelCode: p.personnelCode || def?.personnelCode || `100${idx + 1}`,
+                  nationalId: p.nationalId || def?.nationalId || `001234567${idx + 1}`,
+                  roleType: p.roleType || def?.roleType || "both",
+                  canRequestPermit: p.canRequestPermit ?? def?.canRequestPermit ?? true,
+                  canSign: p.canSign ?? def?.canSign ?? true,
+                };
+              })
             : DEFAULT_SETTINGS.people,
         defaultDurationHours: {
           ...DEFAULT_SETTINGS.defaultDurationHours,

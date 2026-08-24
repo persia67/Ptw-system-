@@ -42,7 +42,33 @@ import {
 } from "@/lib/ptw/sync";
 import { toJalaliDateTime } from "@/lib/ptw/date";
 import { uid } from "@/lib/ptw/workflow";
-import type { Settings, WorkflowStep, PermitTypeId, MessengerChannel } from "@/lib/ptw/types";
+import { FaceScannerModal } from "@/components/ptw/face-scanner-modal";
+import {
+  generatePersonnelTemplateCsv,
+  exportPersonnelToCsv,
+  parsePersonnelImportFile,
+} from "@/lib/ptw/personnel-import";
+import { registerBiometricCredential, isBiometricsSupported } from "@/lib/ptw/biometrics";
+import { Badge } from "@/components/ui/badge";
+import {
+  ScanFace,
+  Fingerprint,
+  FileSpreadsheet,
+  Users,
+  KeyRound,
+  CreditCard,
+  UserCheck,
+  CheckCircle2,
+  Lock,
+} from "lucide-react";
+import type {
+  Settings,
+  WorkflowStep,
+  PermitTypeId,
+  MessengerChannel,
+  Person,
+  PersonnelRoleType,
+} from "@/lib/ptw/types";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -64,10 +90,16 @@ function SettingsPage() {
   const [s, setS] = useState<Settings>(db.settings);
   const [newUnit, setNewUnit] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const personnelImportRef = useRef<HTMLInputElement>(null);
   const [prefs, setPrefs] = useState<SyncPrefs>(DEFAULT_SYNC_PREFS);
   const [supported, setSupported] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [n8nModalOpen, setN8nModalOpen] = useState(false);
+
+  // وضعیت وب‌کم و ثبت چهره پرسنل
+  const [faceModalOpen, setFaceModalOpen] = useState(false);
+  const [personToEnroll, setPersonToEnroll] = useState<Person | undefined>(undefined);
+  const [enrollIndex, setEnrollIndex] = useState<number>(-1);
 
   const [initialized, setInitialized] = useState(false);
 
@@ -85,6 +117,87 @@ function SettingsPage() {
       if (h) setPrefs((p) => ({ ...p, fileName: h.name }));
     });
   }, []);
+
+  const handleDownloadTemplate = () => {
+    const csvContent = generatePersonnelTemplateCsv();
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ptw-personnel-template.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success("قالب اکسل/CSV نمونه پرسنل دریافت شد.");
+  };
+
+  const handleExportPersonnel = () => {
+    exportPersonnelToCsv(s.people || []);
+    toast.success("فایل اکسل/CSV پرسنل صادر شد.");
+  };
+
+  const handleImportPersonnel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const imported = parsePersonnelImportFile(text);
+        if (imported.length === 0) {
+          toast.error("هیچ پرسنل معتبری در فایل یافت نشد.");
+          return;
+        }
+        setS((prev) => ({
+          ...prev,
+          people: [...(prev.people || []), ...imported],
+        }));
+        toast.success(`${imported.length} نفر پرسنل با موفقیت به لیست افزوده شدند.`);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        toast.error("خطا در پردازش فایل: " + (msg || ""));
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleRegisterBiometricsForPerson = async (index: number) => {
+    const person = s.people[index];
+    if (!person) return;
+    const res = await registerBiometricCredential(person);
+    if (res.success && res.credentialId) {
+      const next = [...(s.people || [])];
+      next[index] = {
+        ...next[index],
+        biometricKeyId: res.credentialId,
+        biometricEnrolledAt: new Date().toISOString(),
+      };
+      setS({ ...s, people: next });
+      toast.success(`اثر انگشت برای «${person.name}» ثبت شد.`);
+    } else {
+      toast.error(res.error || "خطا در ثبت اثر انگشت");
+    }
+  };
+
+  const handleStartFaceEnroll = (index: number) => {
+    const person = s.people[index];
+    if (!person) return;
+    setPersonToEnroll(person);
+    setEnrollIndex(index);
+    setFaceModalOpen(true);
+  };
+
+  const handleFaceEnrollDone = (template: string) => {
+    if (enrollIndex < 0) return;
+    const next = [...(s.people || [])];
+    next[enrollIndex] = {
+      ...next[enrollIndex],
+      faceTemplate: template,
+      faceEnrolledAt: new Date().toISOString(),
+    };
+    setS({ ...s, people: next });
+  };
 
   const patchPrefs = (patch: Partial<SyncPrefs>) => {
     const next = { ...loadSyncPrefs(), ...patch };
@@ -220,153 +333,419 @@ function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="size-5 text-primary" />
-            فهرست مسئولین و مدیران دارای حق امضا (اطلاعات ورود، PIN و پیام‌رسان OTP)
-          </CardTitle>
+      {/* تنظیمات احراز هویت و امنیت ورود به برنامه */}
+      <Card className="border-primary/40 bg-gradient-to-r from-primary/5 via-card to-background shadow-md">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Lock className="size-5 text-primary" />
+              تنظیمات احراز هویت و امنیت ورود به سامانه PTW
+            </CardTitle>
+            <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10">
+              احراز هویت سازمانی
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            برای هر یک از اعضای مجاز، نام کاربری، کلمه عبور، PIN اختصاصی و شماره تماس/آیدی پیام‌رسان
-            (جهت ارسال کد یکبار مصرف OTP به ایتا، بله، واتساپ، تلگرام یا پیامک) را تنظیم فرمایید.
-          </p>
-          {(s.people || []).map((p, i) => (
-            <div
-              key={i}
-              className="space-y-3 rounded-md border border-border bg-card p-3 text-sm shadow-sm"
-            >
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <Label className="text-xs font-semibold">نام و نام خانوادگی *</Label>
-                  <Input
-                    value={p.name}
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].name = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={60}
-                  />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/20">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-foreground">
+                  الزام ورود قبل از اجرای برنامه
                 </div>
-                <div>
-                  <Label className="text-xs font-semibold">سمت سازمانی / مسئولیت *</Label>
-                  <Input
-                    value={p.position}
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].position = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={60}
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs font-semibold">شماره همراه / آیدی جهت دریافت OTP</Label>
-                  <Input
-                    value={p.phone || p.messengerTarget || ""}
-                    placeholder="09123456789"
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].phone = e.target.value;
-                      next[i].messengerTarget = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={30}
-                    className="font-mono dir-ltr text-right"
-                  />
+                <div className="text-[11px] text-muted-foreground">
+                  نمایش صفحه ورود قبل از دسترسی به منوها
                 </div>
               </div>
+              <Switch
+                checked={s.authConfig?.requireLogin !== false}
+                onCheckedChange={(checked) =>
+                  setS({
+                    ...s,
+                    authConfig: {
+                      ...(s.authConfig || {
+                        requireLogin: true,
+                        enableBiometrics: true,
+                        enableFaceRecognition: true,
+                        faceMatchThreshold: 65,
+                      }),
+                      requireLogin: checked,
+                    },
+                  })
+                }
+              />
+            </div>
 
-              <div className="grid gap-3 sm:grid-cols-4 items-end">
-                <div>
-                  <Label className="text-xs font-semibold">نام کاربری ورود</Label>
-                  <Input
-                    value={p.username || ""}
-                    placeholder="مثلا: hse_mgr"
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].username = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={40}
-                    className="font-mono dir-ltr text-right"
-                  />
+            <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/20">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1">
+                  <Fingerprint className="size-3.5 text-emerald-500" />
+                  ورود با اثر انگشت (موبایل و حسگر)
                 </div>
-                <div>
-                  <Label className="text-xs font-semibold">کلمه عبور ورود</Label>
-                  <Input
-                    type="password"
-                    value={p.password || ""}
-                    placeholder="پیش‌فرض: 123"
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].password = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={40}
-                    className="font-mono"
-                  />
+                <div className="text-[11px] text-muted-foreground">
+                  احراز هویت سریع با اثر انگشت
                 </div>
-                <div>
-                  <Label className="text-xs font-semibold">رمز امنیتی PIN (اختیاری)</Label>
-                  <Input
-                    type="password"
-                    value={p.pin || ""}
-                    placeholder="****"
-                    onChange={(e) => {
-                      const next = [...(s.people || [])];
-                      next[i].pin = e.target.value;
-                      setS({ ...s, people: next });
-                    }}
-                    maxLength={10}
-                    className="font-mono text-center tracking-widest"
-                  />
+              </div>
+              <Switch
+                checked={s.authConfig?.enableBiometrics ?? true}
+                onCheckedChange={(checked) =>
+                  setS({
+                    ...s,
+                    authConfig: {
+                      ...(s.authConfig || {
+                        requireLogin: true,
+                        enableBiometrics: true,
+                        enableFaceRecognition: true,
+                        faceMatchThreshold: 65,
+                      }),
+                      enableBiometrics: checked,
+                    },
+                  })
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/20">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1">
+                  <ScanFace className="size-3.5 text-cyan-500" />
+                  تشخیص چهره وب‌کم (ویندوز)
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex-1">
-                    <Label className="text-xs font-semibold">پیام‌رسان ترجیحی</Label>
-                    <select
-                      value={p.preferredMessenger || "eitaa"}
+                <div className="text-[11px] text-muted-foreground">ورود هوشمند با اسکن چهره</div>
+              </div>
+              <Switch
+                checked={s.authConfig?.enableFaceRecognition ?? true}
+                onCheckedChange={(checked) =>
+                  setS({
+                    ...s,
+                    authConfig: {
+                      ...(s.authConfig || {
+                        requireLogin: true,
+                        enableBiometrics: true,
+                        enableFaceRecognition: true,
+                        faceMatchThreshold: 65,
+                      }),
+                      enableFaceRecognition: checked,
+                    },
+                  })
+                }
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* فهرست پرسنل مجاز، متقاضیان و صاحبان امضا */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <Users className="size-5 text-primary" />
+                فهرست پرسنل مجاز (متقاضیان صدور پرمیت و مسئولین صاحب امضا)
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                پرسنل با کد پرسنلی و کد ملی اختصاصی وارد شده و بر اساس نقش خود دسترسی درخواست یا
+                امضا خواهند داشت.
+              </p>
+            </div>
+
+            {/* دکمه‌های بارگذاری و خروجی گروهی اکسل/CSV */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadTemplate}
+                className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                title="دانلود فایل نمونه اکسل CSV جهت پر کردن مشخصات پرسنل"
+              >
+                <FileSpreadsheet className="size-3.5 text-emerald-600" />
+                دانلود قالب نمونه اکسل
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportPersonnel}
+                className="gap-1.5 text-xs"
+              >
+                <Download className="size-3.5" />
+                خروجی CSV پرسنل
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => personnelImportRef.current?.click()}
+                className="gap-1.5 text-xs font-bold"
+              >
+                <Upload className="size-3.5 text-primary" />
+                بارگذاری گروهی از اکسل / CSV
+              </Button>
+              <input
+                ref={personnelImportRef}
+                type="file"
+                accept=".csv,.txt,.json"
+                className="hidden"
+                onChange={handleImportPersonnel}
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {(s.people || []).map((p, i) => {
+            const hasFace = Boolean(p.faceTemplate);
+            const hasBio = Boolean(p.biometricKeyId);
+
+            return (
+              <div
+                key={p.id || i}
+                className="space-y-3 rounded-xl border border-border bg-card p-3.5 text-sm shadow-xs hover:border-primary/40 transition-colors"
+              >
+                {/* سطر اول: مشخصات هویتی و پرسنلی */}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <Label className="text-xs font-semibold flex items-center gap-1">
+                      <CreditCard className="size-3.5 text-primary" />
+                      کد پرسنلی *
+                    </Label>
+                    <Input
+                      value={p.personnelCode || ""}
+                      placeholder={`مثال: 100${i + 1}`}
                       onChange={(e) => {
                         const next = [...(s.people || [])];
-                        next[i].preferredMessenger = e.target.value as MessengerChannel;
+                        next[i].personnelCode = e.target.value;
                         setS({ ...s, people: next });
                       }}
-                      className="w-full h-9 rounded-md border border-input bg-background px-2 py-1 text-xs"
+                      maxLength={25}
+                      className="font-mono dir-ltr text-right mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-semibold flex items-center gap-1">
+                      <UserCheck className="size-3.5 text-primary" />
+                      کد ملی (۱۰ رقم) *
+                    </Label>
+                    <Input
+                      value={p.nationalId || ""}
+                      placeholder="مثال: 0012345678"
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].nationalId = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={10}
+                      className="font-mono dir-ltr text-right mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-semibold">نام و نام خانوادگی *</Label>
+                    <Input
+                      value={p.name}
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].name = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={60}
+                      className="mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-semibold">سمت سازمانی / عنوان شغلی *</Label>
+                    <Input
+                      value={p.position}
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].position = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={60}
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+
+                {/* سطر دوم: نوع نقش و دسترسی‌ها */}
+                <div className="grid gap-3 sm:grid-cols-4 items-end pt-1">
+                  <div>
+                    <Label className="text-xs font-semibold">نوع سطح دسترسی</Label>
+                    <select
+                      value={
+                        p.roleType ||
+                        (p.canSign ? (p.canRequestPermit ? "both" : "approver") : "requester")
+                      }
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        const rType = e.target.value as PersonnelRoleType;
+                        next[i].roleType = rType;
+                        next[i].canRequestPermit =
+                          rType === "requester" || rType === "both" || rType === "admin";
+                        next[i].canSign =
+                          rType === "approver" || rType === "both" || rType === "admin";
+                        setS({ ...s, people: next });
+                      }}
+                      className="w-full mt-1 h-9 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-semibold"
                     >
-                      <option value="eitaa">ایتا (Eitaa)</option>
-                      <option value="bale">بله (Bale)</option>
-                      <option value="whatsapp">واتساپ (WhatsApp)</option>
-                      <option value="telegram">تلگرام (Telegram)</option>
-                      <option value="sms">پیامک (SMS)</option>
+                      <option value="both">درخواست‌دهنده و صاحب امضا (هر دو)</option>
+                      <option value="approver">صرفاً تاییدکننده و صاحب امضا</option>
+                      <option value="requester">صرفاً متقاضی ثبت پرمیت</option>
+                      <option value="admin">مدیر ارشد و تمام دسترسی‌ها</option>
                     </select>
                   </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => setS({ ...s, people: s.people.filter((_, idx) => idx !== i) })}
-                    title="حذف مسئول"
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
+
+                  <div>
+                    <Label className="text-xs font-semibold">نام کاربری ورود اختیاری</Label>
+                    <Input
+                      value={p.username || ""}
+                      placeholder="اختیاری (مثلاً کد پرسنلی)"
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].username = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={40}
+                      className="font-mono dir-ltr text-right mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-semibold">کلمه عبور ورود</Label>
+                    <Input
+                      type="password"
+                      value={p.password || ""}
+                      placeholder="پیش‌فرض: 123"
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].password = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={40}
+                      className="font-mono mt-1"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-xs font-semibold">شماره همراه (OTP پیامک/ایتا)</Label>
+                    <Input
+                      value={p.phone || p.messengerTarget || ""}
+                      placeholder="09123456789"
+                      onChange={(e) => {
+                        const next = [...(s.people || [])];
+                        next[i].phone = e.target.value;
+                        next[i].messengerTarget = e.target.value;
+                        setS({ ...s, people: next });
+                      }}
+                      maxLength={30}
+                      className="font-mono dir-ltr text-right mt-1"
+                    />
+                  </div>
+                </div>
+
+                {/* سطر سوم: گزینه‌های بیومتریک، وب‌کم، پیام‌رسان و حذف */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={hasFace ? "outline" : "secondary"}
+                      onClick={() => handleStartFaceEnroll(i)}
+                      className="gap-1.5 text-xs h-8"
+                    >
+                      <ScanFace
+                        className={`size-3.5 ${hasFace ? "text-cyan-500" : "text-muted-foreground"}`}
+                      />
+                      {hasFace ? "ویرایش اثر چهره وب‌کم ✓" : "ثبت چهره وب‌کم"}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={hasBio ? "outline" : "secondary"}
+                      onClick={() => handleRegisterBiometricsForPerson(i)}
+                      className="gap-1.5 text-xs h-8"
+                    >
+                      <Fingerprint
+                        className={`size-3.5 ${hasBio ? "text-emerald-500" : "text-muted-foreground"}`}
+                      />
+                      {hasBio ? "اثر انگشت فعال ✓" : "ثبت اثر انگشت"}
+                    </Button>
+
+                    {p.canSign && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                      >
+                        صاحب امضا
+                      </Badge>
+                    )}
+                    {p.canRequestPermit && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] bg-blue-500/10 text-blue-600 border-blue-500/30"
+                      >
+                        حق درخواست پرمیت
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-muted-foreground text-[11px]">پیام‌رسان:</span>
+                      <select
+                        value={p.preferredMessenger || "eitaa"}
+                        onChange={(e) => {
+                          const next = [...(s.people || [])];
+                          next[i].preferredMessenger = e.target.value as MessengerChannel;
+                          setS({ ...s, people: next });
+                        }}
+                        className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="eitaa">ایتا</option>
+                        <option value="bale">بله</option>
+                        <option value="whatsapp">واتساپ</option>
+                        <option value="sms">SMS</option>
+                      </select>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => setS({ ...s, people: s.people.filter((_, idx) => idx !== i) })}
+                      className="text-destructive hover:bg-destructive/10 text-xs h-8 gap-1"
+                    >
+                      <Trash2 className="size-3.5" />
+                      حذف
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
+
           <Button
             type="button"
             variant="outline"
+            className="w-full border-dashed py-3 font-semibold text-xs gap-2"
             onClick={() =>
               setS({
                 ...s,
                 people: [
                   ...(s.people || []),
                   {
+                    id: uid(),
+                    personnelCode: `100${(s.people?.length || 0) + 1}`,
+                    nationalId: `001234567${(s.people?.length || 0) + 1}`,
                     name: "مسئول جدید",
-                    position: "کارشناس ایمنی",
+                    position: "کارشناس ایمنی (HSE)",
+                    roleType: "both",
+                    canRequestPermit: true,
+                    canSign: true,
                     phone: "09123456789",
                     username: "",
                     password: "123",
@@ -377,8 +756,8 @@ function SettingsPage() {
               })
             }
           >
-            <Plus className="size-4" />
-            افزودن مدیر / مسئول مجاز
+            <Plus className="size-4 text-primary" />
+            افزودن پرسنل / مسئول مجاز جدید
           </Button>
         </CardContent>
       </Card>
@@ -922,7 +1301,7 @@ function SettingsPage() {
               <Info className="size-4 text-primary" />
               درباره نرم‌افزار و به‌روزرسانی‌ها
             </span>
-            <span className="text-xs font-mono font-semibold text-primary">v1.2.9</span>
+            <span className="text-xs font-mono font-semibold text-primary">v1.3.1</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -944,6 +1323,20 @@ function SettingsPage() {
         settings={s}
         onUpdateSettings={setS}
       />
+
+      {faceModalOpen && (
+        <FaceScannerModal
+          open={faceModalOpen}
+          mode="enroll"
+          person={personToEnroll}
+          onClose={() => {
+            setFaceModalOpen(false);
+            setPersonToEnroll(undefined);
+            setEnrollIndex(-1);
+          }}
+          onFaceEnrolled={handleFaceEnrollDone}
+        />
+      )}
     </div>
   );
 }

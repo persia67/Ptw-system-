@@ -25,6 +25,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { PtwProvider, usePtwDb } from "@/lib/ptw/use-ptw";
 import { LoginModal } from "@/components/ptw/login-modal";
 import { AboutModal } from "@/components/ptw/about-modal";
+import { AuthGatekeeper } from "@/components/ptw/auth-gatekeeper";
+import { Badge } from "@/components/ui/badge";
 
 function NotFoundComponent() {
   return (
@@ -147,10 +149,19 @@ function AppContent() {
   const { db } = usePtwDb();
   const [loginOpen, setLoginOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const currentUser = db?.settings?.currentUser || {
-    name: "کاربر عمومی",
-    position: "مسئول",
-  };
+  const currentUser = db?.settings?.currentUser;
+  const authConfig = db?.settings?.authConfig;
+
+  // احراز هویت اجباری قبل از ورود به برنامه
+  const isRequireLogin = authConfig?.requireLogin !== false;
+  const isAuthenticated = Boolean(currentUser?.isLoggedIn);
+
+  if (isRequireLogin && !isAuthenticated) {
+    return <AuthGatekeeper />;
+  }
+
+  const hasSignRole = currentUser?.canSign ?? true;
+  const hasRequestRole = currentUser?.canRequestPermit ?? true;
 
   return (
     <div className="min-h-screen bg-background">
@@ -174,27 +185,37 @@ function AppContent() {
               </div>
             </Link>
 
-            {/* نشان کاربر جاری، تغییر نقش و درباره نرم‌افزار */}
+            {/* نشان کاربر جاری، وضعیت امضا و دکمه تغییر نقش */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
                 className="flex items-center gap-2 rounded-lg bg-sidebar-accent/60 hover:bg-sidebar-accent px-2.5 py-1.5 text-xs border border-sidebar-border transition-all text-right"
-                title="کلیک کنید تا نقش یا کاربر جاری را تغییر دهید"
+                title="کلیک کنید تا نقش یا کاربر جاری را تغییر دهید یا بیومتریک را مدیریت کنید"
               >
                 <div className="flex size-7 items-center justify-center rounded-full bg-primary/20 text-primary-foreground font-bold">
                   <UserCheck className="size-4" />
                 </div>
                 <div className="hidden sm:block">
-                  <div className="font-bold leading-none text-sidebar-foreground">
-                    {currentUser.name || "کاربر عمومی"}
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold leading-none text-sidebar-foreground">
+                      {currentUser?.name || "کاربر عمومی"}
+                    </span>
+                    {currentUser?.personnelCode && (
+                      <span className="font-mono text-[10px] text-sidebar-foreground/60">
+                        #{currentUser.personnelCode}
+                      </span>
+                    )}
                   </div>
-                  <div className="text-[10px] text-sidebar-foreground/70 mt-0.5">
-                    {currentUser.position || "مسئول"}
+                  <div className="flex items-center gap-1 text-[10px] text-sidebar-foreground/70 mt-0.5">
+                    <span>{currentUser?.position || "مسئول"}</span>
+                    {hasSignRole && (
+                      <span className="text-emerald-400 font-semibold">• صاحب امضا</span>
+                    )}
                   </div>
                 </div>
                 <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                  تغییر نقش
+                  تغییر کاربر
                 </span>
               </button>
 

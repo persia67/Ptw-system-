@@ -33,17 +33,30 @@ export interface PermitApproval {
 
 export type MessengerChannel = "eitaa" | "bale" | "whatsapp" | "telegram" | "sms" | "simulator";
 
+export type PersonnelRoleType = "requester" | "approver" | "both" | "admin";
+
 export interface Person {
   id?: string;
   name: string;
   position: string;
+  personnelCode?: string; // کد پرسنلی
+  nationalId?: string; // کد ملی
+  roleType?: PersonnelRoleType; // متقاضی پرمیت، تاییدکننده و صاحب امضا، هر دو، یا مدیر
+  canRequestPermit?: boolean; // اجازه درخواست مجوز
+  canSign?: boolean; // اجازه امضا و تایید مجوز
+  signatureRole?: string; // عنوان نقشی که در گردش کار امضا می‌کند
   pin?: string;
   username?: string;
   password?: string;
   phone?: string;
+  preferredMessenger?: MessengerChannel;
   messengerType?: MessengerChannel;
   messengerTarget?: string; // شناسه یا شماره در پیام‌رسان
   savedSignatureUrl?: string; // امضای ذخیره‌شده دیجیتالی
+  faceTemplate?: string; // اثر برداری چهره وب‌کم (Base64/Hash)
+  faceEnrolledAt?: string;
+  biometricKeyId?: string; // شناسه کلید اثر انگشت WebAuthn
+  biometricEnrolledAt?: string;
 }
 
 export interface OtpConfig {
@@ -56,7 +69,10 @@ export interface OtpConfig {
 }
 
 export interface AuthConfig {
-  requireLogin: boolean;
+  requireLogin: boolean; // الزام ورود قبل از دسترسی به سیستم
+  allowGuestView: boolean; // آیا مهمان بتواند فقط مشاهده کند
+  enableBiometrics: boolean; // ورود با اثر انگشت
+  enableFaceRecognition: boolean; // ورود با تشخیص چهره وب‌کم
   autoPrefillSignature: boolean;
 }
 
@@ -213,6 +229,23 @@ export interface SmsIrConfig {
   parameterNameLink?: string;
 }
 
+export interface CurrentUser {
+  id?: string;
+  name: string;
+  position: string;
+  personnelCode?: string;
+  nationalId?: string;
+  username?: string;
+  phone?: string;
+  roleType?: PersonnelRoleType;
+  canRequestPermit?: boolean;
+  canSign?: boolean;
+  signatureRole?: string;
+  isLoggedIn?: boolean;
+  loginMethod?: "credentials" | "personnel_code" | "biometric" | "face" | "quick";
+  loggedInAt?: string;
+}
+
 export interface Settings {
   companyName: string;
   plantName: string;
@@ -220,7 +253,7 @@ export interface Settings {
   people: Person[];
   workflow: WorkflowStep[];
   defaultDurationHours: Record<PermitTypeId, number>;
-  currentUser: { name: string; position: string; username?: string; phone?: string };
+  currentUser: CurrentUser;
   otpConfig?: OtpConfig;
   authConfig?: AuthConfig;
   n8nWebhookUrl?: string;
