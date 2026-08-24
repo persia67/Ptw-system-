@@ -126,21 +126,22 @@ function Dashboard() {
   const [aboutOpen, setAboutOpen] = useState(false);
 
   const stats = useMemo(() => {
-    const ps = db.permits;
+    const ps = Array.isArray(db?.permits) ? db.permits : [];
     return {
-      active: ps.filter((p) => p.status === "active").length,
-      pending: ps.filter((p) => p.status === "pending").length,
-      expiring: ps.filter((p) => p.status === "active" && expiresSoon(p.endAt)).length,
-      suspended: ps.filter((p) => p.status === "suspended").length,
-      cancelled: ps.filter((p) => p.status === "cancelled").length,
-      closed: ps.filter((p) => p.status === "closed").length,
-      locks: ps.reduce((n, p) => n + openLotoLocks(p).length, 0),
+      active: ps.filter((p) => p?.status === "active").length,
+      pending: ps.filter((p) => p?.status === "pending").length,
+      expiring: ps.filter((p) => p?.status === "active" && expiresSoon(p?.endAt)).length,
+      suspended: ps.filter((p) => p?.status === "suspended").length,
+      cancelled: ps.filter((p) => p?.status === "cancelled").length,
+      closed: ps.filter((p) => p?.status === "closed").length,
+      locks: ps.reduce((n, p) => n + (p ? openLotoLocks(p).length : 0), 0),
     };
-  }, [db.permits]);
+  }, [db?.permits]);
 
-  const pending = db.permits.filter((p) => p.status === "pending");
-  const active = db.permits.filter((p) => p.status === "active" || p.status === "suspended");
-  const drafts = db.permits.filter((p) => p.status === "draft");
+  const permits = Array.isArray(db?.permits) ? db.permits : [];
+  const pending = permits.filter((p) => p?.status === "pending");
+  const active = permits.filter((p) => p && (p.status === "active" || p.status === "suspended"));
+  const drafts = permits.filter((p) => p?.status === "draft");
 
   return (
     <div className="space-y-6">
@@ -270,9 +271,9 @@ function Dashboard() {
         </Card>
       )}
 
-      {db.permits.length > 0 && (
+      {permits.length > 0 && permits[0] && (
         <p className="text-xs text-muted-foreground">
-          مجموع مراحل تعریف‌شده در گردش کار: {fa(effectiveSteps(db.permits[0]).length)} مرحله برای
+          مجموع مراحل تعریف‌شده در گردش کار: {fa(effectiveSteps(permits[0]).length)} مرحله برای
           آخرین مجوز ثبت‌شده.
         </p>
       )}

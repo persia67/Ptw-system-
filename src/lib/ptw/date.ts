@@ -1,49 +1,115 @@
-const faDate = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
+let faDate: Intl.DateTimeFormat | null = null;
+let faDateTime: Intl.DateTimeFormat | null = null;
+let faLong: Intl.DateTimeFormat | null = null;
 
-const faDateTime = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
+try {
+  faDate = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
 
-const faLong = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-});
+  faDateTime = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  faLong = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+} catch {
+  // Intl Persian locale not available in current environment; fallback used
+}
 
 export function parseSafeDate(v?: string | Date | null): Date {
   if (!v) return new Date();
   if (v instanceof Date) return isNaN(v.getTime()) ? new Date() : v;
   if (typeof v === "string") {
-    if (v.includes("T")) {
-      const [dPart, tPart] = v.split("T");
-      const [y, m, d] = dPart.split("-").map(Number);
-      const [hh, mm] = (tPart || "00:00").split(":").map((x) => Number(x) || 0);
-      const isValidDate =
-        !isNaN(y) && !isNaN(m) && !isNaN(d) && y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
-      if (isValidDate) {
-        return new Date(y, m - 1, d, hh, mm, 0, 0);
+    try {
+      if (v.includes("T")) {
+        const [dPart, tPart] = v.split("T");
+        const [y, m, d] = (dPart || "").split("-").map(Number);
+        const [hh, mm] = (tPart || "00:00").split(":").map((x) => Number(x) || 0);
+        const isValidDate =
+          !isNaN(y) && !isNaN(m) && !isNaN(d) && y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+        if (isValidDate) {
+          const res = new Date(y, m - 1, d, hh, mm, 0, 0);
+          if (!isNaN(res.getTime())) return res;
+        }
       }
+      const parsed = new Date(v);
+      if (!isNaN(parsed.getTime())) return parsed;
+    } catch {
+      return new Date();
     }
-    const d = new Date(v);
-    if (!isNaN(d.getTime())) return d;
   }
   return new Date();
 }
 
-export const toJalali = (iso?: string) => (iso ? faDate.format(parseSafeDate(iso)) : "—");
-export const toJalaliDateTime = (iso?: string) =>
-  iso ? faDateTime.format(parseSafeDate(iso)).replace("،", " —") : "—";
-export const toJalaliLong = (iso?: string) => (iso ? faLong.format(parseSafeDate(iso)) : "—");
+function fallbackJalali(d: Date, withTime = false): string {
+  try {
+    const parts = toJalaliParts(d);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const dateStr = `${parts.jy}/${pad(parts.jm)}/${pad(parts.jd)}`;
+    if (!withTime) return fa(dateStr);
+    const timeStr = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${fa(dateStr)} — ${fa(timeStr)}`;
+  } catch {
+    return "—";
+  }
+}
+
+export const toJalali = (iso?: string | Date | null) => {
+  if (!iso) return "—";
+  try {
+    const d = parseSafeDate(iso);
+    if (faDate) return faDate.format(d);
+    return fallbackJalali(d, false);
+  } catch {
+    try {
+      return fallbackJalali(parseSafeDate(iso), false);
+    } catch {
+      return "—";
+    }
+  }
+};
+
+export const toJalaliDateTime = (iso?: string | Date | null) => {
+  if (!iso) return "—";
+  try {
+    const d = parseSafeDate(iso);
+    if (faDateTime) return faDateTime.format(d).replace("،", " —");
+    return fallbackJalali(d, true);
+  } catch {
+    try {
+      return fallbackJalali(parseSafeDate(iso), true);
+    } catch {
+      return "—";
+    }
+  }
+};
+
+export const toJalaliLong = (iso?: string | Date | null) => {
+  if (!iso) return "—";
+  try {
+    const d = parseSafeDate(iso);
+    if (faLong) return faLong.format(d);
+    return fallbackJalali(d, false);
+  } catch {
+    try {
+      return fallbackJalali(parseSafeDate(iso), false);
+    } catch {
+      return "—";
+    }
+  }
+};
 
 export const jalaliYear = (d: Date | string = new Date()) => {
   const parts = toJalaliParts(parseSafeDate(d));
@@ -131,21 +197,31 @@ const d2g = (jdn: number) => {
 };
 
 export function toJalaliParts(date: Date) {
-  const jdn = g2d(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  const gy = date.getFullYear();
-  let jy = gy - 621;
-  const r = jalCal(jy);
-  const jdn1f = g2d(gy, 3, r.march);
-  let k = jdn - jdn1f;
-  if (k >= 0) {
-    if (k <= 185) return { jy, jm: 1 + div(k, 31), jd: mod(k, 31) + 1 };
-    k -= 186;
-  } else {
-    jy -= 1;
-    k += 179;
-    if (jalCal(jy).leap === 1) k += 1;
+  try {
+    const d = date instanceof Date && !isNaN(date.getTime()) ? date : new Date();
+    const gy = d.getFullYear();
+    const gm = d.getMonth() + 1;
+    const gd = d.getDate();
+    if (isNaN(gy) || isNaN(gm) || isNaN(gd)) {
+      return { jy: 1405, jm: 1, jd: 1 };
+    }
+    const jdn = g2d(gy, gm, gd);
+    let jy = gy - 621;
+    const r = jalCal(jy);
+    const jdn1f = g2d(gy, 3, r.march);
+    let k = jdn - jdn1f;
+    if (k >= 0) {
+      if (k <= 185) return { jy, jm: 1 + div(k, 31), jd: mod(k, 31) + 1 };
+      k -= 186;
+    } else {
+      jy -= 1;
+      k += 179;
+      if (jalCal(jy).leap === 1) k += 1;
+    }
+    return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
+  } catch {
+    return { jy: 1405, jm: 1, jd: 1 };
   }
-  return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
 }
 
 export function jalaliToDate(jy: number, jm: number, jd: number, hh = 0, mi = 0) {

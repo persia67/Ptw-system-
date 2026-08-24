@@ -21,31 +21,38 @@ export const Route = createFileRoute("/loto")({
 
 function LotoPage() {
   const { db } = usePtwDb();
-  const rows = db.permits.flatMap((p) => p.lotoLocks.map((l) => ({ permit: p, lock: l })));
-  const open = rows.filter((r) => !r.lock.released);
-  const released = rows.filter((r) => r.lock.released);
-
-  const Row = ({ permit, lock }: (typeof rows)[number]) => (
-    <Link
-      to="/permits/$permitId"
-      params={{ permitId: permit.id }}
-      className={`block rounded-md border p-3 transition-colors hover:border-accent ${
-        lock.released ? "border-border bg-muted/40" : "border-destructive/40"
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-bold">
-          {lock.equipment || "تجهیز نامشخص"} — قفل {lock.lockNumber || "—"}
-        </span>
-        <span className="font-mono text-xs">{permit.number}</span>
-      </div>
-      <div className="mt-1 text-xs text-muted-foreground">
-        {permit.unit} | منابع انرژی: {lock.energySources.join("، ") || "—"} | قفل‌گذار:{" "}
-        {lock.appliedBy || "—"} | اعمال: {toJalaliDateTime(lock.appliedAt)}
-        {lock.released && ` | باز شده: ${toJalaliDateTime(lock.releasedAt)}`}
-      </div>
-    </Link>
+  const permits = Array.isArray(db?.permits) ? db.permits : [];
+  const rows = permits.flatMap((p) =>
+    Array.isArray(p?.lotoLocks) ? p.lotoLocks.map((l) => ({ permit: p, lock: l })) : [],
   );
+  const open = rows.filter((r) => r?.lock && !r.lock.released);
+  const released = rows.filter((r) => r?.lock && r.lock.released);
+
+  const Row = ({ permit, lock }: (typeof rows)[number]) => {
+    if (!permit?.id || !lock?.id) return null;
+    const energy = Array.isArray(lock.energySources) ? lock.energySources.join("، ") : "—";
+    return (
+      <Link
+        to="/permits/$permitId"
+        params={{ permitId: permit.id }}
+        className={`block rounded-md border p-3 transition-colors hover:border-accent ${
+          lock.released ? "border-border bg-muted/40" : "border-destructive/40"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-bold">
+            {lock.equipment || "تجهیز نامشخص"} — قفل {lock.lockNumber || "—"}
+          </span>
+          <span className="font-mono text-xs">{permit.number || "—"}</span>
+        </div>
+        <div className="mt-1 text-xs text-muted-foreground">
+          {permit.unit || "—"} | منابع انرژی: {energy || "—"} | قفل‌گذار: {lock.appliedBy || "—"} |
+          اعمال: {toJalaliDateTime(lock.appliedAt)}
+          {lock.released && ` | باز شده: ${toJalaliDateTime(lock.releasedAt)}`}
+        </div>
+      </Link>
+    );
+  };
 
   return (
     <div className="space-y-5">

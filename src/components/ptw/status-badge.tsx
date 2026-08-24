@@ -21,10 +21,19 @@ const CLASS: Record<PermitStatus, string> = {
   closed: "bg-secondary text-secondary-foreground border-border",
 };
 
-export function StatusBadge({ status, className }: { status: PermitStatus; className?: string }) {
+export function StatusBadge({
+  status,
+  className,
+}: {
+  status: PermitStatus | string;
+  className?: string;
+}) {
+  const badgeClass =
+    (status && CLASS[status as PermitStatus]) || "bg-muted text-muted-foreground border-border";
+  const badgeLabel = (status && STATUS_LABEL[status as PermitStatus]) || status || "نامشخص";
   return (
-    <Badge variant="outline" className={cn("font-medium", CLASS[status], className)}>
-      {STATUS_LABEL[status]}
+    <Badge variant="outline" className={cn("font-medium", badgeClass, className)}>
+      {badgeLabel}
     </Badge>
   );
 }
