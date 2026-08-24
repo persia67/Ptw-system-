@@ -1,6 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Download, Search, ChevronRight, ChevronLeft, FileText, AlertCircle } from "lucide-react";
+import React, { useMemo, useState, useDeferredValue, useCallback } from "react";
+import {
+  Download,
+  Search,
+  ChevronRight,
+  ChevronLeft,
+  FileText,
+  AlertCircle,
+  Filter,
+  RotateCcw,
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +25,7 @@ import { usePtwDb } from "@/lib/ptw/use-ptw";
 import { PERMIT_TYPES, STATUS_LABEL, permitTypeShort } from "@/lib/ptw/defaults";
 import { exportCsv, exportDb } from "@/lib/ptw/storage";
 import { toJalaliDateTime, fa } from "@/lib/ptw/date";
+import type { Permit } from "@/lib/ptw/types";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/archive")({
@@ -33,25 +43,79 @@ export const Route = createFileRoute("/archive")({
   component: ArchivePage,
 });
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE_OPTIONS = [15, 25, 50, 100];
+
+// مؤلفه ردیف بهینه‌سازی‌شده با memo و غیرفعال‌سازی preload برای جلوگیری از بارگذاری پس‌زمینه و فریز در ویندوز
+const PermitArchiveCard = React.memo(function PermitArchiveCard({ permit }: { permit: Permit }) {
+  const shortType = permitTypeShort(permit.type, permit.customTypeTitle);
+  const startStr = toJalaliDateTime(permit.startAt);
+  const endStr = toJalaliDateTime(permit.endAt);
+
+  return (
+    <Link
+      to="/permits/$permitId"
+      params={{ permitId: permit.id }}
+      preload={false}
+      className="block rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/50 hover:bg-muted/30 shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-sm font-bold text-foreground">
+            {permit.number || "—"}
+          </span>
+          <span className="rounded bg-secondary px-2 py-0.5 text-xs text-secondary-foreground font-medium">
+            {shortType}
+          </span>
+        </div>
+        <StatusBadge status={permit.status} />
+      </div>
+
+      <p className="mt-1.5 line-clamp-1 text-sm font-medium text-foreground/90">
+        {permit.description || "بدون شرح"}
+      </p>
+
+      <div className="mt-2 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-medium text-foreground/70">{permit.unit || "—"}</span>
+        <span>•</span>
+        <span>{permit.location || "—"}</span>
+        <span>•</span>
+        <span>
+          {permit.contractor
+            ? `پیمانکار: ${permit.contractor}`
+            : permit.supervisorName
+              ? `سرپرست: ${permit.supervisorName}`
+              : "مجری مشخص نیست"}
+        </span>
+        <span>•</span>
+        <span dir="ltr" className="font-mono text-[11px]">
+          {startStr} تا {endStr}
+        </span>
+      </div>
+    </Link>
+  );
+});
 
 function ArchivePage() {
   const { db } = usePtwDb();
   const [q, setQ] = useState("");
+  const deferredQ = useDeferredValue(q);
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("all");
   const [unit, setUnit] = useState("all");
+  const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
 
+  // استخراج پایگاه داده و فیلترگذاری بهینه‌سازی‌شده
+  const permits = useMemo(() => (Array.isArray(db?.permits) ? db.permits : []), [db?.permits]);
+
   const list = useMemo(() => {
-    const permits = Array.isArray(db?.permits) ? db.permits : [];
-    const query = q.trim().toLowerCase();
+    const query = deferredQ.trim().toLowerCase();
 
     return permits.filter((p) => {
-      if (!p) return false;
+      if (!p || !p.id) return false;
       if (query) {
         const text =
-          `${p.number || ""} ${p.description || ""} ${p.location || ""} ${p.contractor || ""} ${p.supervisorName || ""}`.toLowerCase();
+          `${p.number || ""} ${p.description || ""} ${p.location || ""} ${p.contractor || ""} ${p.supervisorName || ""} ${p.unit || ""}`.toLowerCase();
         if (!text.includes(query)) return false;
       }
       if (type !== "all" && p.type !== type) return false;
@@ -59,16 +123,17 @@ function ArchivePage() {
       if (unit !== "all" && p.unit !== unit) return false;
       return true;
     });
-  }, [db?.permits, q, type, status, unit]);
+  }, [permits, deferredQ, type, status, unit]);
 
-  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const pagedList = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return list.slice(start, start + PAGE_SIZE);
-  }, [list, currentPage]);
 
-  const handleExportCsv = () => {
+  const pagedList = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return list.slice(start, start + pageSize);
+  }, [list, currentPage, pageSize]);
+
+  const handleExportCsv = useCallback(() => {
     try {
       if (list.length === 0) {
         toast.info("موردی برای خروجی اکسل وجود ندارد");
@@ -79,46 +144,74 @@ function ArchivePage() {
     } catch {
       toast.error("خطا در ایجاد خروجی اکسل");
     }
-  };
+  }, [list]);
 
-  const handleExportDb = () => {
+  const handleExportDb = useCallback(() => {
     try {
       exportDb(db);
       toast.success("فایل پشتیبان پایگاه‌داده دانلود شد");
     } catch {
       toast.error("خطا در ایجاد فایل پشتیبان");
     }
-  };
+  }, [db]);
 
-  const totalPermits = Array.isArray(db?.permits) ? db.permits.length : 0;
-  const unitsList = Array.isArray(db?.settings?.units) ? db.settings.units : [];
+  const handleResetFilters = useCallback(() => {
+    setQ("");
+    setType("all");
+    setStatus("all");
+    setUnit("all");
+    setPage(1);
+  }, []);
+
+  const totalPermits = permits.length;
+  const unitsList = useMemo(() => {
+    const raw = Array.isArray(db?.settings?.units) ? db.settings.units : [];
+    return Array.from(
+      new Set(raw.filter((u): u is string => typeof u === "string" && u.trim().length > 0)),
+    );
+  }, [db?.settings?.units]);
+
+  const hasActiveFilters = q !== "" || type !== "all" || status !== "all" || unit !== "all";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* سربرگ و ابزارهای پشتیبان */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <FileText className="size-6 text-primary" />
             بایگانی مجوزها
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {fa(list.length)} مجوز از مجموع {fa(totalPermits)} مورد نمایش داده می‌شود.
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+            {fa(list.length)} مجوز از مجموع {fa(totalPermits)} مورد در دسترس است.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={handleExportCsv}>
-            <Download className="size-4" />
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetFilters}
+              className="gap-1.5 text-xs"
+            >
+              <RotateCcw className="size-3.5" />
+              پاکسازی فیلترها
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={handleExportCsv} className="gap-1.5 text-xs">
+            <Download className="size-3.5" />
             خروجی اکسل (CSV)
           </Button>
-          <Button variant="outline" onClick={handleExportDb}>
-            <Download className="size-4" />
-            فایل پشتیبان کامل
+          <Button variant="outline" size="sm" onClick={handleExportDb} className="gap-1.5 text-xs">
+            <Download className="size-3.5" />
+            پشتیبان کامل
           </Button>
         </div>
       </div>
 
-      <Card>
-        <CardContent className="grid gap-3 p-4 md:grid-cols-4">
+      {/* فیلترها و جستجوی سریع */}
+      <Card className="border-border shadow-xs">
+        <CardContent className="grid gap-2.5 p-3 sm:p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -127,10 +220,11 @@ function ArchivePage() {
                 setQ(e.target.value);
                 setPage(1);
               }}
-              placeholder="جستجو در شماره، شرح کار، محل…"
-              className="pr-9"
+              placeholder="جستجو در شماره، شرح، محل، پیمانکار…"
+              className="pr-9 h-9 text-xs"
             />
           </div>
+
           <Select
             value={type}
             onValueChange={(v) => {
@@ -138,18 +232,19 @@ function ArchivePage() {
               setPage(1);
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="نوع مجوز" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">همه انواع</SelectItem>
+              <SelectItem value="all">همه انواع مجوز</SelectItem>
               {PERMIT_TYPES.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
+                <SelectItem key={t.id} value={t.id} className="text-xs">
                   {t.short}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
           <Select
             value={status}
             onValueChange={(v) => {
@@ -157,18 +252,19 @@ function ArchivePage() {
               setPage(1);
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger className="h-9 text-xs">
               <SelectValue placeholder="وضعیت" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه وضعیت‌ها</SelectItem>
               {Object.entries(STATUS_LABEL).map(([k, v]) => (
-                <SelectItem key={k} value={k}>
+                <SelectItem key={k} value={k} className="text-xs">
                   {v}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
           <Select
             value={unit}
             onValueChange={(v) => {
@@ -176,13 +272,13 @@ function ArchivePage() {
               setPage(1);
             }}
           >
-            <SelectTrigger>
-              <SelectValue placeholder="واحد" />
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="واحد عملیاتی" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه واحدها</SelectItem>
               {unitsList.map((u) => (
-                <SelectItem key={u} value={u}>
+                <SelectItem key={u} value={u} className="text-xs">
                   {u}
                 </SelectItem>
               ))}
@@ -191,72 +287,60 @@ function ArchivePage() {
         </CardContent>
       </Card>
 
+      {/* فهرست ردیف‌های بایگانی با رندر تنبل و سبک */}
       <div className="space-y-2">
         {list.length === 0 ? (
-          <Card>
-            <CardContent className="py-10 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
-              <AlertCircle className="size-8 text-muted-foreground/50" />
-              <span>موردی مطابق فیلترها یافت نشد.</span>
+          <Card className="border-dashed">
+            <CardContent className="py-12 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
+              <AlertCircle className="size-8 text-muted-foreground/40" />
+              <span>مجوزی مطابق شرایط فیلتر انتخاب‌شده یافت نشد.</span>
+              {hasActiveFilters && (
+                <Button variant="link" size="sm" onClick={handleResetFilters} className="text-xs">
+                  نمایش تمام مجوزها
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
-          pagedList.map((p) => {
-            if (!p?.id) return null;
-            return (
-              <Link
-                key={p.id}
-                to="/permits/$permitId"
-                params={{ permitId: p.id }}
-                className="block rounded-md border border-border bg-card p-3 transition-colors hover:border-primary/50 hover:bg-muted/30"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold">{p.number || "—"}</span>
-                    <span className="rounded bg-secondary px-2 py-0.5 text-xs text-secondary-foreground font-medium">
-                      {permitTypeShort(p.type, p.customTypeTitle)}
-                    </span>
-                  </div>
-                  <StatusBadge status={p.status} />
-                </div>
-                <p className="mt-1 line-clamp-1 text-sm font-medium">
-                  {p.description || "بدون شرح"}
-                </p>
-                <div className="mt-1 text-xs text-muted-foreground flex flex-wrap gap-x-2 gap-y-0.5">
-                  <span>{p.unit || "—"}</span>
-                  <span>•</span>
-                  <span>{p.location || "—"}</span>
-                  <span>•</span>
-                  <span>
-                    {p.contractor
-                      ? `پیمانکار: ${p.contractor}`
-                      : p.supervisorName
-                        ? `سرپرست: ${p.supervisorName}`
-                        : ""}
-                  </span>
-                  <span>•</span>
-                  <span dir="ltr">
-                    {toJalaliDateTime(p.startAt)} تا {toJalaliDateTime(p.endAt)}
-                  </span>
-                </div>
-              </Link>
-            );
-          })
+          pagedList.map((p) => <PermitArchiveCard key={p.id} permit={p} />)
         )}
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-border pt-4 text-sm text-muted-foreground">
-          <div>
-            صفحه {fa(currentPage)} از {fa(totalPages)}
+      {/* نوار صفحه‌بندی و کنترل تعداد آیتم در صفحه */}
+      {list.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <span>
+              صفحه {fa(currentPage)} از {fa(totalPages)} ({fa(list.length)} مجوز)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span>نمایش در صفحه:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="h-7 rounded border border-input bg-background px-1.5 text-xs"
+              >
+                {PAGE_SIZE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1}
+              className="h-8 text-xs gap-1"
             >
-              <ChevronRight className="size-4 ml-1" />
+              <ChevronRight className="size-3.5" />
               قبلی
             </Button>
             <Button
@@ -264,9 +348,10 @@ function ArchivePage() {
               size="sm"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
+              className="h-8 text-xs gap-1"
             >
               بعدی
-              <ChevronLeft className="size-4 mr-1" />
+              <ChevronLeft className="size-3.5" />
             </Button>
           </div>
         </div>

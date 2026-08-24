@@ -35,6 +35,7 @@ function LotoPage() {
       <Link
         to="/permits/$permitId"
         params={{ permitId: permit.id }}
+        preload={false}
         className={`block rounded-md border p-3 transition-colors hover:border-accent ${
           lock.released ? "border-border bg-muted/40" : "border-destructive/40"
         }`}

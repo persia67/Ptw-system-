@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   FilePlus2,
   ShieldAlert,
@@ -67,7 +67,7 @@ function StatCard({
   );
 }
 
-function PermitRow({ permit }: { permit: Permit }) {
+const PermitRow = React.memo(function PermitRow({ permit }: { permit: Permit }) {
   const p = progress(permit);
   const step = currentStep(permit);
   const expired = permit.status === "active" && isExpired(permit.endAt);
@@ -76,6 +76,7 @@ function PermitRow({ permit }: { permit: Permit }) {
     <Link
       to="/permits/$permitId"
       params={{ permitId: permit.id }}
+      preload={false}
       className="block rounded-md border border-border bg-card p-3 transition-colors hover:border-accent"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,7 +120,7 @@ function PermitRow({ permit }: { permit: Permit }) {
       )}
     </Link>
   );
-}
+});
 
 function Dashboard() {
   const { db, ready } = usePtwDb();

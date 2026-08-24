@@ -28,6 +28,22 @@ try {
   // Intl Persian locale not available in current environment; fallback used
 }
 
+// کش پرسرعت تبدیل تاریخ‌ها برای جلوگیری از محاسبه مکرر و رفع فریز در ویندوز
+const dateCache = new Map<string, string>();
+const dateTimeCache = new Map<string, string>();
+const longDateCache = new Map<string, string>();
+const faDigitsCache = new Map<string, string>();
+const MAX_CACHE_SIZE = 1000;
+
+function setCached(map: Map<string, string>, key: string, val: string): string {
+  if (map.size > MAX_CACHE_SIZE) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  map.set(key, val);
+  return val;
+}
+
 export function parseSafeDate(v?: string | Date | null): Date {
   if (!v) return new Date();
   if (v instanceof Date) return isNaN(v.getTime()) ? new Date() : v;
@@ -66,45 +82,81 @@ function fallbackJalali(d: Date, withTime = false): string {
   }
 }
 
-export const toJalali = (iso?: string | Date | null) => {
+export const toJalali = (iso?: string | Date | null): string => {
   if (!iso) return "—";
+  const cacheKey = typeof iso === "string" ? iso : iso instanceof Date ? String(iso.getTime()) : "";
+  if (cacheKey && dateCache.has(cacheKey)) {
+    return dateCache.get(cacheKey)!;
+  }
   try {
     const d = parseSafeDate(iso);
-    if (faDate) return faDate.format(d);
-    return fallbackJalali(d, false);
+    let result = "—";
+    if (faDate) {
+      result = faDate.format(d);
+    } else {
+      result = fallbackJalali(d, false);
+    }
+    if (cacheKey) setCached(dateCache, cacheKey, result);
+    return result;
   } catch {
     try {
-      return fallbackJalali(parseSafeDate(iso), false);
+      const res = fallbackJalali(parseSafeDate(iso), false);
+      if (cacheKey) setCached(dateCache, cacheKey, res);
+      return res;
     } catch {
       return "—";
     }
   }
 };
 
-export const toJalaliDateTime = (iso?: string | Date | null) => {
+export const toJalaliDateTime = (iso?: string | Date | null): string => {
   if (!iso) return "—";
+  const cacheKey = typeof iso === "string" ? iso : iso instanceof Date ? String(iso.getTime()) : "";
+  if (cacheKey && dateTimeCache.has(cacheKey)) {
+    return dateTimeCache.get(cacheKey)!;
+  }
   try {
     const d = parseSafeDate(iso);
-    if (faDateTime) return faDateTime.format(d).replace("،", " —");
-    return fallbackJalali(d, true);
+    let result = "—";
+    if (faDateTime) {
+      result = faDateTime.format(d).replace("،", " —");
+    } else {
+      result = fallbackJalali(d, true);
+    }
+    if (cacheKey) setCached(dateTimeCache, cacheKey, result);
+    return result;
   } catch {
     try {
-      return fallbackJalali(parseSafeDate(iso), true);
+      const res = fallbackJalali(parseSafeDate(iso), true);
+      if (cacheKey) setCached(dateTimeCache, cacheKey, res);
+      return res;
     } catch {
       return "—";
     }
   }
 };
 
-export const toJalaliLong = (iso?: string | Date | null) => {
+export const toJalaliLong = (iso?: string | Date | null): string => {
   if (!iso) return "—";
+  const cacheKey = typeof iso === "string" ? iso : iso instanceof Date ? String(iso.getTime()) : "";
+  if (cacheKey && longDateCache.has(cacheKey)) {
+    return longDateCache.get(cacheKey)!;
+  }
   try {
     const d = parseSafeDate(iso);
-    if (faLong) return faLong.format(d);
-    return fallbackJalali(d, false);
+    let result = "—";
+    if (faLong) {
+      result = faLong.format(d);
+    } else {
+      result = fallbackJalali(d, false);
+    }
+    if (cacheKey) setCached(longDateCache, cacheKey, result);
+    return result;
   } catch {
     try {
-      return fallbackJalali(parseSafeDate(iso), false);
+      const res = fallbackJalali(parseSafeDate(iso), false);
+      if (cacheKey) setCached(longDateCache, cacheKey, res);
+      return res;
     } catch {
       return "—";
     }
@@ -140,8 +192,22 @@ export const expiresSoon = (endAt: string, withinHours = 4) => {
   return diff > 0 && diff <= withinHours;
 };
 
-const faDigits = "۰۱۲۳۴۵۶۷۸۹";
-export const fa = (n: number | string) => String(n).replace(/[0-9]/g, (d) => faDigits[Number(d)]);
+const faDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+export const fa = (n: number | string): string => {
+  if (n === null || n === undefined) return "";
+  const s = String(n);
+  if (faDigitsCache.has(s)) return faDigitsCache.get(s)!;
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      out += faDigits[code - 48];
+    } else {
+      out += s[i];
+    }
+  }
+  return setCached(faDigitsCache, s, out);
+};
 
 /* ---------- تبدیل تقویم میلادی <-> جلالی (الگوریتم jalaali) ---------- */
 
