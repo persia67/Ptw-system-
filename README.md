@@ -1,26 +1,70 @@
-# Work Permit Manager
+# سامانه مدیریت مجوز کار (PTW) و قفل‌گذاری برچسب‌گذاری (LOTO)
 
-من مسئول واحد ایمنی و بهداشت حرفه ای در یک کارخانه تولید ورق گالوانیزه و رنگی هستم میخواهم از فردا سیستم مجوز کاری یا پرمیت را در شرکت پیاده سازی و الزامی کنم اکنون به سیستمی برای صدور مجوز و طی کردن مراحل مختلف و پس از نهایی شدن قابل بایگانی باشد یعنی در حافظه محلی بایگانی شود و در صورت نیاز پرینت گرفته شود تمامی مراحل را با جزئیات ببین تمدید،باطل نمودن ،شرایط خاص را ببین صدور لوتو و ابطال ان را هم بیین. این بایدیک فرایند چند مرحله ای باشد از صدور تا تایید نهایی و نیاز به امضای چند مسئول یا مدیر را دارد
+<div dir="rtl">
 
-This project was built with [Lovable](https://lovable.dev).
+## 📋 درباره پروژه
 
-**Live app**: https://ptw-system.lovable.app
+این سامانه برای مدیریت مجوزهای کار (Permit To Work - PTW) و سیستم قفل‌گذاری و برچسب‌گذاری (Lockout/Tagout - LOTO) در واحدهای صنعتی طراحی شده است. هدف اصلی این سیستم، پیاده‌سازی یک فرآیند چندمرحله‌ای برای صدور، بررسی، تأیید و بایگانی مجوزهای کاری با رعایت کامل استانداردهای ایمنی و بهداشت حرفه‌ای است.
 
-## Build with Lovable
+### ✨ ویژگی‌های اصلی
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/2c2f551b-ca1a-4529-a5c5-30d2ec0a1cf8).
+- **صدور مجوز کار (PTW)**: فرآیند کامل صدور مجوز از درخواست اولیه تا تأیید نهایی
+- **سیستم تأیید چندمرحله‌ای**: نیاز به امضا و تأیید چندین مسئول و مدیر
+- **مدیریت LOTO**: صدور و ابطال مجوزهای قفل‌گذاری و برچسب‌گذاری
+- **تمدید مجوز**: امکان تمدید مجوزهای صادر شده
+- **ابطال مجوز**: امکان ابطال مجوز در شرایط خاص
+- **شرایط ویژه**: پشتیبانی از شرایط کاری خاص و الزامات ایمنی اضافی
+- **بایگانی محلی**: ذخیره‌سازی مجوزهای نهایی‌شده در حافظه محلی
+- **چاپ مجوز**: امکان پرینت مجوزها در صورت نیاز
+- **پیگیری وضعیت**: مشاهده وضعیت هر مجوز در هر لحظه
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+### 🏭 موارد کاربرد
 
-## Development
+- کارخانجات تولید ورق گالوانیزه و رنگی
+- صنایع نفت، گاز و پتروشیمی
+- کارخانجات سیمان و فولاد
+- هر محیط صنعتی که نیاز به سیستم مجوز کار دارد
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## 🚀 نصب و راه‌اندازی
 
-```sh
+### پیش‌نیازها
+
+- Node.js (نسخه 18 یا بالاتر)
+- npm یا bun
+- Git
+
+### نصب
+
+```bash
+# کلون کردن مخزن
 git clone <this-repository-url>
 cd <repository-name>
-npm i
+
+# نصب وابستگی‌ها
+npm install
+
+# اجرای سرور توسعه
 npm run dev
 ```
+
+### ساخت نسخه production
+
+```bash
+# ساخت نسخه وب
+npm run build
+
+# ساخت نسخه دسکتاپ (Windows)
+npm run dist:win
+```
+
+## 📦 اسکریپت‌های موجود
+
+| دستور | توضیح |
+|-------|-------|
+| `npm run dev` | اجرای سرور توسعه |
+| `npm run build` | ساخت نسخه production |
+| `npm run preview` | پیش‌نمایش نسخه ساخته‌شده |
+| `npm run tauri:build` | ساخت نسخه دسکتاپ با Tauri |
+| `npm run electron:dev` | اجرای نسخه Electron در حالت توسعه |
+| `npm run dist:win` | ساخت نسخه نصبی Windows |
+| `npm run cap:sync` | همگام‌سازی با Capacitor برای موبایل |
