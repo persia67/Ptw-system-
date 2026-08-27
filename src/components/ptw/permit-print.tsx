@@ -33,7 +33,7 @@ export function PermitPrintSheet({ permit, settings }: { permit: Permit; setting
             شماره: <span className="font-bold">{permit.number}</span>
           </div>
           <div>تاریخ صدور: {toJalali(permit.createdAt)}</div>
-          <div>وضعیت: {STATUS_LABEL[permit.status]}</div>
+          <div>وضعیت: {STATUS_LABEL[permit.status] || permit.status || "—"}</div>
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 [package]
 name = "ptw-system"
-version = "1.3.2"
+version = "1.3.3"
 description = "سامانه مدیریت مجوز کار PTW و LOTO واحد ایمنی و بهداشت حرفه‌ای"
 authors = ["HSE Department"]
 edition = "2021"

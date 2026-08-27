@@ -40,7 +40,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePtwDb } from "@/lib/ptw/use-ptw";
-import { PERMIT_TYPES } from "@/lib/ptw/defaults";
+import { PERMIT_TYPES, APP_VERSION } from "@/lib/ptw/defaults";
 import { exportDb, importDbFromFile } from "@/lib/ptw/storage";
 import {
   DEFAULT_SYNC_PREFS,
@@ -105,6 +105,35 @@ const PersonnelCard = React.memo(function PersonnelCard({
   const hasFace = Boolean(person.faceTemplate);
   const hasBio = Boolean(person.biometricKeyId);
 
+  // وضعیت محلی فیلدها جهت تایپ نرم، سریع و بدون فریز در لیست پرسنل
+  const [localCode, setLocalCode] = useState(person.personnelCode || "");
+  const [localNid, setLocalNid] = useState(person.nationalId || "");
+  const [localName, setLocalName] = useState(person.name || "");
+  const [localPosition, setLocalPosition] = useState(person.position || "");
+  const [localUsername, setLocalUsername] = useState(person.username || "");
+  const [localPassword, setLocalPassword] = useState(person.password || "");
+  const [localPhone, setLocalPhone] = useState(person.phone || person.messengerTarget || "");
+
+  // همگام‌سازی وضعیت در صورت تغییر داده والد
+  useEffect(() => {
+    setLocalCode(person.personnelCode || "");
+    setLocalNid(person.nationalId || "");
+    setLocalName(person.name || "");
+    setLocalPosition(person.position || "");
+    setLocalUsername(person.username || "");
+    setLocalPassword(person.password || "");
+    setLocalPhone(person.phone || person.messengerTarget || "");
+  }, [
+    person.personnelCode,
+    person.nationalId,
+    person.name,
+    person.position,
+    person.username,
+    person.password,
+    person.phone,
+    person.messengerTarget,
+  ]);
+
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-3.5 text-sm shadow-xs transition-colors hover:border-primary/40">
       {/* سطر اول: مشخصات هویتی و پرسنلی */}
@@ -115,9 +144,14 @@ const PersonnelCard = React.memo(function PersonnelCard({
             کد پرسنلی *
           </Label>
           <Input
-            value={person.personnelCode || ""}
+            value={localCode}
             placeholder={`مثال: 100${index + 1}`}
-            onChange={(e) => onUpdate(person.id, { personnelCode: e.target.value })}
+            onChange={(e) => setLocalCode(e.target.value)}
+            onBlur={() => {
+              if (localCode !== (person.personnelCode || "")) {
+                onUpdate(person.id, { personnelCode: localCode });
+              }
+            }}
             maxLength={25}
             className="font-mono dir-ltr text-right mt-1 h-8 text-xs"
           />
@@ -129,9 +163,14 @@ const PersonnelCard = React.memo(function PersonnelCard({
             کد ملی (۱۰ رقم) *
           </Label>
           <Input
-            value={person.nationalId || ""}
+            value={localNid}
             placeholder="مثال: 0012345678"
-            onChange={(e) => onUpdate(person.id, { nationalId: e.target.value })}
+            onChange={(e) => setLocalNid(e.target.value)}
+            onBlur={() => {
+              if (localNid !== (person.nationalId || "")) {
+                onUpdate(person.id, { nationalId: localNid });
+              }
+            }}
             maxLength={10}
             className="font-mono dir-ltr text-right mt-1 h-8 text-xs"
           />
@@ -140,8 +179,13 @@ const PersonnelCard = React.memo(function PersonnelCard({
         <div>
           <Label className="text-xs font-semibold">نام و نام خانوادگی *</Label>
           <Input
-            value={person.name}
-            onChange={(e) => onUpdate(person.id, { name: e.target.value })}
+            value={localName}
+            onChange={(e) => setLocalName(e.target.value)}
+            onBlur={() => {
+              if (localName !== person.name) {
+                onUpdate(person.id, { name: localName });
+              }
+            }}
             maxLength={60}
             className="mt-1 h-8 text-xs"
           />
@@ -150,8 +194,13 @@ const PersonnelCard = React.memo(function PersonnelCard({
         <div>
           <Label className="text-xs font-semibold">سمت سازمانی / شغل *</Label>
           <Input
-            value={person.position}
-            onChange={(e) => onUpdate(person.id, { position: e.target.value })}
+            value={localPosition}
+            onChange={(e) => setLocalPosition(e.target.value)}
+            onBlur={() => {
+              if (localPosition !== person.position) {
+                onUpdate(person.id, { position: localPosition });
+              }
+            }}
             maxLength={60}
             className="mt-1 h-8 text-xs"
           />
@@ -187,9 +236,14 @@ const PersonnelCard = React.memo(function PersonnelCard({
         <div>
           <Label className="text-xs font-semibold">نام کاربری اختیاری</Label>
           <Input
-            value={person.username || ""}
+            value={localUsername}
             placeholder="مثلاً کد پرسنلی"
-            onChange={(e) => onUpdate(person.id, { username: e.target.value })}
+            onChange={(e) => setLocalUsername(e.target.value)}
+            onBlur={() => {
+              if (localUsername !== (person.username || "")) {
+                onUpdate(person.id, { username: localUsername });
+              }
+            }}
             maxLength={40}
             className="font-mono dir-ltr text-right mt-1 h-8 text-xs"
           />
@@ -199,9 +253,14 @@ const PersonnelCard = React.memo(function PersonnelCard({
           <Label className="text-xs font-semibold">کلمه عبور ورود</Label>
           <Input
             type="password"
-            value={person.password || ""}
+            value={localPassword}
             placeholder="پیش‌فرض: 123"
-            onChange={(e) => onUpdate(person.id, { password: e.target.value })}
+            onChange={(e) => setLocalPassword(e.target.value)}
+            onBlur={() => {
+              if (localPassword !== (person.password || "")) {
+                onUpdate(person.id, { password: localPassword });
+              }
+            }}
             maxLength={40}
             className="font-mono mt-1 h-8 text-xs"
           />
@@ -210,14 +269,17 @@ const PersonnelCard = React.memo(function PersonnelCard({
         <div>
           <Label className="text-xs font-semibold">شماره همراه (OTP)</Label>
           <Input
-            value={person.phone || person.messengerTarget || ""}
+            value={localPhone}
             placeholder="09123456789"
-            onChange={(e) =>
-              onUpdate(person.id, {
-                phone: e.target.value,
-                messengerTarget: e.target.value,
-              })
-            }
+            onChange={(e) => setLocalPhone(e.target.value)}
+            onBlur={() => {
+              if (localPhone !== (person.phone || person.messengerTarget || "")) {
+                onUpdate(person.id, {
+                  phone: localPhone,
+                  messengerTarget: localPhone,
+                });
+              }
+            }}
             maxLength={30}
             className="font-mono dir-ltr text-right mt-1 h-8 text-xs"
           />
@@ -326,14 +388,27 @@ const WorkflowStepCard = React.memo(function WorkflowStepCard({
   onMove,
   onDelete,
 }: WorkflowStepCardProps) {
+  const [localTitle, setLocalTitle] = useState(step.title);
+  const [localRoleTitle, setLocalRoleTitle] = useState(step.roleTitle);
+
+  useEffect(() => {
+    setLocalTitle(step.title);
+    setLocalRoleTitle(step.roleTitle);
+  }, [step.title, step.roleTitle]);
+
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-3 shadow-xs">
       <div className="grid gap-3 md:grid-cols-2">
         <div>
           <Label className="text-xs">عنوان مرحله</Label>
           <Input
-            value={step.title}
-            onChange={(e) => onUpdate(step.id, { title: e.target.value })}
+            value={localTitle}
+            onChange={(e) => setLocalTitle(e.target.value)}
+            onBlur={() => {
+              if (localTitle !== step.title) {
+                onUpdate(step.id, { title: localTitle });
+              }
+            }}
             maxLength={120}
             className="h-8 text-xs mt-1"
           />
@@ -341,8 +416,13 @@ const WorkflowStepCard = React.memo(function WorkflowStepCard({
         <div>
           <Label className="text-xs">سمت تاییدکننده</Label>
           <Input
-            value={step.roleTitle}
-            onChange={(e) => onUpdate(step.id, { roleTitle: e.target.value })}
+            value={localRoleTitle}
+            onChange={(e) => setLocalRoleTitle(e.target.value)}
+            onBlur={() => {
+              if (localRoleTitle !== step.roleTitle) {
+                onUpdate(step.id, { roleTitle: localRoleTitle });
+              }
+            }}
             maxLength={120}
             className="h-8 text-xs mt-1"
           />
@@ -1568,7 +1648,7 @@ export default function SettingsView() {
                   <Info className="size-4 text-primary" />
                   درباره نرم‌افزار و نسخه‌ها
                 </span>
-                <span className="text-xs font-mono font-semibold text-primary">v1.3.2</span>
+                <span className="text-xs font-mono font-semibold text-primary">{APP_VERSION}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">

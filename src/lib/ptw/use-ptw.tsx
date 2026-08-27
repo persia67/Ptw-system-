@@ -41,7 +41,7 @@ export function PtwProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (!e.key || e.key === "ptw_db_v1") {
+      if (!e.key || e.key === "ptw-db-v1") {
         setDb(loadDb());
       }
     };
@@ -155,22 +155,21 @@ export function PtwProvider({ children }: { children: React.ReactNode }) {
     [commit, pushAfterChange],
   );
 
-  return (
-    <PtwContext.Provider
-      value={{
-        db,
-        ready,
-        upsertPermit,
-        deletePermit,
-        updateSettings,
-        replaceDb,
-        sync,
-        runSync,
-      }}
-    >
-      {children}
-    </PtwContext.Provider>
+  const contextValue = React.useMemo<PtwContextType>(
+    () => ({
+      db,
+      ready,
+      upsertPermit,
+      deletePermit,
+      updateSettings,
+      replaceDb,
+      sync,
+      runSync,
+    }),
+    [db, ready, upsertPermit, deletePermit, updateSettings, replaceDb, sync, runSync],
   );
+
+  return <PtwContext.Provider value={contextValue}>{children}</PtwContext.Provider>;
 }
 
 export function usePtwDb(): PtwContextType {

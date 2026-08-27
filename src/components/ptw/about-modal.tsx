@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { APP_VERSION } from "@/lib/ptw/defaults";
 
 interface AboutModalProps {
   open: boolean;
@@ -26,7 +27,7 @@ interface AboutModalProps {
 }
 
 export function AboutModal({ open, onClose }: AboutModalProps) {
-  const currentVersion = "v1.3.2";
+  const currentVersion = APP_VERSION;
   const githubReleaseUrl = "https://github.com/rafiyanhamid1989/Ptw-system-/releases/latest";
 
   return (
@@ -125,10 +126,26 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 <div className="flex items-center justify-between font-bold text-foreground">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="size-3.5 text-primary" />
+                    نسخه v1.3.3 — بهبود بوم امضای دیجیتال و پایداری پیش‌نمایش و چاپ پرمیت
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">آخرین نسخه</span>
+                </div>
+                <p className="pt-1 text-muted-foreground leading-relaxed">
+                  • رفع اشکالات بوم امضا و هماهنگی لحظه‌ای رنگ جوهر خودنویس دیجیتال (سرمه‌ای، آبی،
+                  مشکی، سبز).
+                  <br />
+                  • بهبود پایداری پیش‌نمایش و چاپ A4 پرمیت‌ها و مقادیر Fallback برای برچسب وضعیت‌ها.
+                  <br />• بهینه‌سازی تایپ‌ها، اعتبارسنجی‌ها و یکپارچگی پایگاه داده محلی و کراس‌تب.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1">
+                <div className="flex items-center justify-between font-semibold text-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 text-emerald-600" />
                     نسخه v1.3.2 — بهینه‌سازی ساختار تنظیمات، تب‌بندی ماژولار و رفع کامل تاخیر در
                     ویندوز
                   </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">آخرین نسخه</span>
                 </div>
                 <p className="pt-1 text-muted-foreground leading-relaxed">
                   • تفکیک صفحه تنظیمات به ۶ تب ساختاریافته (سازمان، پرسنل، امنیت ورود، گردش کار،

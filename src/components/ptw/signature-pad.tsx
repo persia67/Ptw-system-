@@ -3,6 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Eraser, Eye, Sparkles } from "lucide-react";
 import { SignaturePreview, type InkColor } from "@/components/ptw/signature-preview";
 
+const INK_COLORS: Record<InkColor, string> = {
+  navy: "#1e3a8a",
+  blue: "#2563eb",
+  black: "#0f172a",
+  emerald: "#047857",
+};
+
 export function SignaturePad({
   value,
   onChange,
@@ -29,8 +36,8 @@ export function SignaturePad({
     ctx.lineWidth = 2.2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "#0f172a";
-  }, []);
+    ctx.strokeStyle = INK_COLORS[inkColor] || "#1e3a8a";
+  }, [inkColor]);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

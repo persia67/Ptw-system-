@@ -25,6 +25,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { PtwProvider, usePtwDb } from "@/lib/ptw/use-ptw";
 import { AuthGatekeeper } from "@/components/ptw/auth-gatekeeper";
 import { Badge } from "@/components/ui/badge";
+import { APP_VERSION } from "@/lib/ptw/defaults";
 
 const LazyLoginModal = React.lazy(() =>
   import("@/components/ptw/login-modal").then((m) => ({ default: m.LoginModal })),
@@ -181,7 +182,7 @@ function AppContent() {
                 <div className="flex items-center gap-2">
                   <span className="text-base font-bold leading-tight">سامانه مجوز کار — PTW</span>
                   <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground border border-primary/30">
-                    v1.3.2
+                    {APP_VERSION}
                   </span>
                 </div>
                 <span className="block text-xs text-sidebar-foreground/70">
