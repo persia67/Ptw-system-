@@ -1,6 +1,6 @@
 import type { PermitTypeId, Settings, WorkflowStep, ChecklistAnswer } from "./types";
 
-export const APP_VERSION = "v1.3.3";
+export const APP_VERSION = "v1.3.4";
 
 export const PERMIT_TYPES: {
   id: PermitTypeId;

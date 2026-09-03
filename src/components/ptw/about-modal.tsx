@@ -126,9 +126,26 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 <div className="flex items-center justify-between font-bold text-foreground">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="size-3.5 text-primary" />
-                    نسخه v1.3.3 — بهبود بوم امضای دیجیتال و پایداری پیش‌نمایش و چاپ پرمیت
+                    نسخه v1.3.4 — بهینه‌سازی سرعت و روان‌سازی فرم‌های تنظیمات و مستندسازی سامانه
                   </span>
                   <span className="font-mono text-[11px] text-muted-foreground">آخرین نسخه</span>
+                </div>
+                <p className="pt-1 text-muted-foreground leading-relaxed">
+                  • بهینه‌سازی فرم‌های پرسنل و مراحل گردش کار با پیاده‌سازی وضعیت محلی (Local State)
+                  جهت حذف کامل لگ هنگام تایپ.
+                  <br />
+                  • کش کردن مقادیر خروجی کانتکست دیتابیس با React.useMemo جهت جلوگیری از رندرهای
+                  آبشاری ناخواسته.
+                  <br />• تدوین مستندات جامع راهنمای کاربری، نصب و اسکریپت‌های اجرایی سامانه.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1">
+                <div className="flex items-center justify-between font-semibold text-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 text-emerald-600" />
+                    نسخه v1.3.3 — بهبود بوم امضای دیجیتال و پایداری پیش‌نمایش و چاپ پرمیت
+                  </span>
                 </div>
                 <p className="pt-1 text-muted-foreground leading-relaxed">
                   • رفع اشکالات بوم امضا و هماهنگی لحظه‌ای رنگ جوهر خودنویس دیجیتال (سرمه‌ای، آبی،
